@@ -1,5 +1,7 @@
 # gitops-aks-demo
 
+**Live site:** [https://gerardrecinto.github.io/gitops-aks-demo/](https://gerardrecinto.github.io/gitops-aks-demo/)
+
 A small GitOps setup on Azure Kubernetes Service. GitHub Actions does CI and writes the desired state to Git. Argo CD reads Git and makes the cluster match. Nothing in CI ever runs `kubectl`.
 
 The app is a tiny Go API (`/health`, `/version`, `/api/items`). The point of the repo is everything around it.
