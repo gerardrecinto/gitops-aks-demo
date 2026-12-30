@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -23,6 +24,7 @@ func main() {
 		Version:       version,
 		Environment:   env("APP_ENV", "local"),
 		APIKeyPresent: os.Getenv("API_KEY") != "",
+		Fault:         fault(log),
 	}
 	srv := &http.Server{
 		Addr:              ":8000",
@@ -44,6 +46,16 @@ func main() {
 		log.Error("server failed", "err", err)
 		os.Exit(1)
 	}
+}
+
+// fault reads the failure injection knobs. Both are unset in every overlay.
+func fault(log *slog.Logger) api.Fault {
+	rate, _ := strconv.ParseFloat(os.Getenv("FAULT_ERROR_RATE"), 64)
+	delay, _ := time.ParseDuration(os.Getenv("FAULT_DELAY"))
+	if rate > 0 || delay > 0 {
+		log.Warn("fault injection is on", "error_rate", rate, "delay", delay.String())
+	}
+	return api.Fault{ErrorRate: rate, Delay: delay}
 }
 
 func env(key, fallback string) string {

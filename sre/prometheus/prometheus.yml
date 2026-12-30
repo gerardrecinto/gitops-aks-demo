@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+rule_files: [slo.rules.yml]
+scrape_configs:
+  # App metrics feed the SLO rules.
+  - job_name: items-api
+    kubernetes_sd_configs: [{role: pod, namespaces: {names: [sre-demo]}}]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_name]
+        regex: items-api;http
+        action: keep
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+  # Envoy metrics feed the canary analysis.
+  - job_name: envoy
+    metrics_path: /stats/prometheus
+    kubernetes_sd_configs: [{role: pod, namespaces: {names: [sre-demo]}}]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        regex: http-envoy-prom
+        action: keep

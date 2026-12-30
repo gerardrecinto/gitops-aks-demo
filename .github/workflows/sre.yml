@@ -1,0 +1,61 @@
+name: sre
+
+on:
+  push:
+    branches: [main]
+    paths: [sre/**, .github/workflows/sre.yml]
+  pull_request:
+    paths: [sre/**, .github/workflows/sre.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  rules-and-manifests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: promtool check and unit tests
+        run: make sre-test
+      - name: Every alert has a runbook
+        run: |
+          for a in $(awk '/- alert:/ {print $3}' sre/rules/slo.rules.yml); do
+            test -f "sre/runbooks/${a}.md" || { echo "::error::no runbook for ${a}"; exit 1; }
+          done
+      - name: Validate lab manifests
+        run: |
+          kubectl kustomize sre | docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 \
+            -strict -summary -ignore-missing-schemas
+      - run: shellcheck sre/experiment.sh
+
+  # The whole lab on a throwaway kind cluster: a good canary must promote,
+  # a failing one and a slow one must abort.
+  canary-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ISTIO_VERSION: 1.32.2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install istioctl
+        run: |
+          base="https://github.com/istio/istio/releases/download/${ISTIO_VERSION}"
+          f="istioctl-${ISTIO_VERSION}-linux-amd64.tar.gz"
+          curl -sSfLO "${base}/${f}" && curl -sSfLO "${base}/${f}.sha256"
+          sha256sum -c "${f}.sha256"
+          sudo tar -xzf "${f}" -C /usr/local/bin istioctl
+      - run: make sre-up
+      - name: Good release is promoted
+        run: make sre-experiment MODE=good
+      - name: Erroring canary is aborted
+        run: make sre-experiment MODE=errors
+      - name: Slow canary is aborted
+        run: make sre-experiment MODE=latency
+      - name: Diagnostics
+        if: failure()
+        run: |
+          export KUBECONFIG=$HOME/.kube/sre-lab
+          kubectl -n sre-demo get pods,rollout,analysisrun -o wide || true
+          kubectl -n sre-demo describe analysisrun | tail -60 || true
+          kubectl -n argo-rollouts logs deploy/argo-rollouts --tail=60 || true
