@@ -14,4 +14,4 @@ configMapGenerator:
 # CI (dev) and the promote workflow (prod) rewrite newTag. Nothing else edits it.
 images:
   - name: ghcr.io/gerardrecinto/gitops-aks-demo
-    newTag: "sha-a5bdf679c23dcd20b5d82c2625e5629fbb177384"
+    newTag: "sha-b17e3cc50dc7bea31eabdbe802c975d792f402ca"
