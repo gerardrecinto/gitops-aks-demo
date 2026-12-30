@@ -1,0 +1,161 @@
+# Generated numbers: 1000 requests a minute, after 3 clean days so the long windows are honest.
+rule_files: [../rules/slo.rules.yml]
+evaluation_interval: 1m
+
+tests:
+  - name: healthy service with 0.05% errors stays quiet
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="items-api",namespace="prod",code="200"}'
+        values: '0+1000x6000'
+      - series: 'http_requests_total{job="items-api",namespace="prod",code="500"}'
+        values: '0+0.5x6000'
+    alert_rule_test:
+      - eval_time: 4920m
+        alertname: ItemsApiAvailabilityFastBurn
+        exp_alerts: []
+      - eval_time: 4920m
+        alertname: ItemsApiAvailabilitySlowBurn
+        exp_alerts: []
+  - name: 5% errors pages within 25 minutes, no ticket yet
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="items-api",namespace="prod",code="200"}'
+        values: '0+1000x6000'
+      - series: 'http_requests_total{job="items-api",namespace="prod",code="500"}'
+        values: '0x4320 50+50x60'
+    alert_rule_test:
+      - eval_time: 4330m
+        alertname: ItemsApiAvailabilityFastBurn
+        exp_alerts: []
+      - eval_time: 4345m
+        alertname: ItemsApiAvailabilityFastBurn
+        exp_alerts:
+          - exp_labels: {namespace: prod, severity: page}
+            exp_annotations:
+              summary: "items-api is burning its availability budget fast in prod"
+              runbook_url: https://github.com/gerardrecinto/gitops-aks-demo/blob/main/sre/runbooks/ItemsApiAvailabilityFastBurn.md
+      - eval_time: 4345m
+        alertname: ItemsApiAvailabilitySlowBurn
+        exp_alerts: []
+  - name: page clears after the errors stop
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="items-api",namespace="prod",code="200"}'
+        values: '0+1000x6000'
+      - series: 'http_requests_total{job="items-api",namespace="prod",code="500"}'
+        values: '0x4320 50+50x59 3000x200'
+    alert_rule_test:
+      - eval_time: 4360m
+        alertname: ItemsApiAvailabilityFastBurn
+        exp_alerts:
+          - exp_labels: {namespace: prod, severity: page}
+            exp_annotations:
+              summary: "items-api is burning its availability budget fast in prod"
+              runbook_url: https://github.com/gerardrecinto/gitops-aks-demo/blob/main/sre/runbooks/ItemsApiAvailabilityFastBurn.md
+      - eval_time: 4420m
+        alertname: ItemsApiAvailabilityFastBurn
+        exp_alerts: []
+  - name: one bad minute does not page
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="items-api",namespace="prod",code="200"}'
+        values: '0+1000x6000'
+      - series: 'http_requests_total{job="items-api",namespace="prod",code="500"}'
+        values: '0x4320 200x120'
+    alert_rule_test:
+      - eval_time: 4323m
+        alertname: ItemsApiAvailabilityFastBurn
+        exp_alerts: []
+      - eval_time: 4325m
+        alertname: ItemsApiAvailabilityFastBurn
+        exp_alerts: []
+      - eval_time: 4350m
+        alertname: ItemsApiAvailabilityFastBurn
+        exp_alerts: []
+  - name: 0.4% errors is a ticket, never a page
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="items-api",namespace="prod",code="200"}'
+        values: '0+1000x6000'
+      - series: 'http_requests_total{job="items-api",namespace="prod",code="500"}'
+        values: '0x4320 4+4x1400'
+    alert_rule_test:
+      - eval_time: 4920m
+        alertname: ItemsApiAvailabilitySlowBurn
+        exp_alerts: []
+      - eval_time: 5520m
+        alertname: ItemsApiAvailabilityFastBurn
+        exp_alerts: []
+      - eval_time: 5520m
+        alertname: ItemsApiAvailabilitySlowBurn
+        exp_alerts:
+          - exp_labels: {namespace: prod, severity: ticket}
+            exp_annotations:
+              summary: "items-api is leaking availability budget in prod"
+              runbook_url: https://github.com/gerardrecinto/gitops-aks-demo/blob/main/sre/runbooks/ItemsApiAvailabilitySlowBurn.md
+  - name: 20% slow requests pages on latency
+    interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_count{job="items-api",namespace="prod"}'
+        values: '0+1000x6000'
+      - series: 'http_request_duration_seconds_bucket{job="items-api",namespace="prod",le="0.25"}'
+        values: '0+1000x4320 4320800+800x120'
+    alert_rule_test:
+      - eval_time: 4350m
+        alertname: ItemsApiLatencyFastBurn
+        exp_alerts: []
+      - eval_time: 4380m
+        alertname: ItemsApiLatencyFastBurn
+        exp_alerts:
+          - exp_labels: {namespace: prod, severity: page}
+            exp_annotations:
+              summary: "items-api is burning its latency budget fast in prod"
+              runbook_url: https://github.com/gerardrecinto/gitops-aks-demo/blob/main/sre/runbooks/ItemsApiLatencyFastBurn.md
+      - eval_time: 4380m
+        alertname: ItemsApiLatencySlowBurn
+        exp_alerts: []
+  - name: 3% slow requests opens a latency ticket
+    interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_count{job="items-api",namespace="prod"}'
+        values: '0+1000x6000'
+      - series: 'http_request_duration_seconds_bucket{job="items-api",namespace="prod",le="0.25"}'
+        values: '0+1000x4320 4320970+970x1600'
+    alert_rule_test:
+      - eval_time: 5820m
+        alertname: ItemsApiLatencyFastBurn
+        exp_alerts: []
+      - eval_time: 5820m
+        alertname: ItemsApiLatencySlowBurn
+        exp_alerts:
+          - exp_labels: {namespace: prod, severity: ticket}
+            exp_annotations:
+              summary: "items-api is leaking latency budget in prod"
+              runbook_url: https://github.com/gerardrecinto/gitops-aks-demo/blob/main/sre/runbooks/ItemsApiLatencySlowBurn.md
+  - name: missing metrics page instead of looking healthy
+    interval: 1m
+    input_series:
+      - series: 'up{job="items-api"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ItemsApiMetricsAbsent
+        exp_alerts:
+          - exp_labels: {job: items-api, severity: page}
+            exp_annotations:
+              summary: "Prometheus has no items-api request metrics"
+              runbook_url: https://github.com/gerardrecinto/gitops-aks-demo/blob/main/sre/runbooks/ItemsApiMetricsAbsent.md
+  - name: half the errors allowed leaves half the budget
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="items-api",namespace="prod",code="200"}'
+        values: '0+1999x600'
+      - series: 'http_requests_total{job="items-api",namespace="prod",code="500"}'
+        values: '0+1x600'
+    promql_expr_test:
+      - expr: round(items_api:availability_budget_remaining:30d, 0.01)
+        eval_time: 600m
+        exp_samples:
+          - labels: '{namespace="prod"}'
+            value: 0.5

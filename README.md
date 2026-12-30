@@ -6,6 +6,34 @@ A small GitOps setup on Azure Kubernetes Service. GitHub Actions does CI and wri
 
 The app is a tiny Go API (`/health`, `/version`, `/api/items`). The point of the repo is everything around it.
 
+## Quickstart
+
+No Azure account needed. Needs git, make and docker.
+
+```sh
+git clone https://github.com/gerardrecinto/gitops-aks-demo.git
+cd gitops-aks-demo
+docker build -t items-api:lab app
+docker run -d --rm --name items-api -p 8000:8000 items-api:lab
+sleep 2
+curl -s localhost:8000/api/items
+curl -s localhost:8000/metrics | grep http_requests_total
+docker stop items-api
+make sre-test
+```
+
+The canary lab also needs kind, kubectl, istioctl and about 6 GB of free memory:
+
+```sh
+make sre-up
+make sre-experiment MODE=errors
+make sre-down
+```
+
+## SLOs and canary
+
+99.9% success and 99% under 250ms over 30 days, multiwindow burn rate alerts tested with promtool, an Istio canary that aborts itself, and a runbook per alert. Runs on kind, not on Azure. [Details and trade-offs](sre/README.md).
+
 ```
  developer
     |  git push
@@ -45,6 +73,7 @@ Teardown: `make down` removes everything ([recording](docs/assets/teardown.gif))
 app/              Go service, tests, Dockerfile
 k8s/base/         Deployment, Service, ServiceAccount
 k8s/overlays/     dev and prod: namespace, replicas, image tag, config
+sre/              SLO rules, tests, canary lab, runbooks
 argocd/           Project, ApplicationSet (dev + prod), Sealed Secrets, root app
 infra/            Pulumi program in Go: resource group, AKS, Argo CD bootstrap
 scripts/          sealing key and sealing a secret

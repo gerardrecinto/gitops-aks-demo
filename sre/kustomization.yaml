@@ -1,0 +1,18 @@
+# Opt-in lab. Argo CD does not sync this directory: the AKS setup has no Istio,
+# Argo Rollouts or Prometheus. Apply it to a kind cluster with `make sre-up`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - canary/namespace.yaml
+  - canary/services.yaml
+  - canary/virtualservice.yaml
+  - canary/analysis.yaml
+  - canary/rollout.yaml
+  - canary/loadgen.yaml
+  - prometheus/prometheus.yaml
+configMapGenerator:
+  - name: prometheus-config
+    namespace: sre-demo
+    files:
+      - prometheus/prometheus.yml
+      - rules/slo.rules.yml

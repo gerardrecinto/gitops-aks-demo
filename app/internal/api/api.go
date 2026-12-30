@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
@@ -13,6 +15,7 @@ type Config struct {
 	Version       string
 	Environment   string
 	APIKeyPresent bool
+	Fault         Fault
 }
 
 type item struct {
@@ -29,20 +32,23 @@ var items = []item{
 // NewHandler wires every route. It has no global state, so tests build their own.
 func NewHandler(cfg Config) http.Handler {
 	mux := http.NewServeMux()
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	slo := instrument(reg, cfg.Fault)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]string{"status": "ok"})
 	})
-	mux.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
+	mux.Handle("GET /version", slo("/version", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{
 			"version":            cfg.Version,
 			"environment":        cfg.Environment,
 			"api_key_configured": cfg.APIKeyPresent,
 		})
-	})
-	mux.HandleFunc("GET /api/items", func(w http.ResponseWriter, _ *http.Request) {
+	}))
+	mux.Handle("GET /api/items", slo("/api/items", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, items)
-	})
-	mux.Handle("GET /metrics", promhttp.Handler())
+	}))
+	mux.Handle("GET /metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
 	return mux
 }
 

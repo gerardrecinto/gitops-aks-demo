@@ -63,3 +63,42 @@ func TestUnknownMethodRejected(t *testing.T) {
 		t.Fatalf("got %d", rec.Code)
 	}
 }
+
+func TestMetricsCountRequestsButNotProbes(t *testing.T) {
+	h := NewHandler(Config{})
+	for _, path := range []string{"/api/items", "/api/items", "/health"} {
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	body := rec.Body.String()
+	for _, want := range []string{
+		`http_requests_total{code="200",route="/api/items"} 2`,
+		`http_requests_total{code="500",route="/api/items"} 0`,
+		`http_request_duration_seconds_count{route="/api/items"} 2`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %s", want)
+		}
+	}
+	if strings.Contains(body, `route="/health"`) {
+		t.Error("/health must not count toward the SLO")
+	}
+}
+
+func TestInjectedFaultFailsRequestsAndIsCounted(t *testing.T) {
+	h := NewHandler(Config{Fault: Fault{ErrorRate: 1}})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/items", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("got %d", rec.Code)
+	}
+	if got := get(t, Config{Fault: Fault{ErrorRate: 1}}, "/health"); got.Code != http.StatusOK {
+		t.Fatalf("health must ignore the fault, got %d", got.Code)
+	}
+	m := httptest.NewRecorder()
+	h.ServeHTTP(m, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if !strings.Contains(m.Body.String(), `http_requests_total{code="500",route="/api/items"} 1`) {
+		t.Error("the failed request was not counted")
+	}
+}

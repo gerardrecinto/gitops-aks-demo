@@ -1,0 +1,13 @@
+# Argo Rollouts owns the two weights.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata: {name: items-api, namespace: sre-demo}
+spec:
+  hosts: [items-api]
+  http:
+    - name: primary
+      route:
+        - destination: {host: items-api-stable}
+          weight: 100
+        - destination: {host: items-api-canary}
+          weight: 0

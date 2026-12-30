@@ -1,0 +1,33 @@
+# The canary's SLIs, read from the caller's Envoy (reporter="source"), so a pod
+# that is too broken to serve its own /metrics still counts. No traffic or NaN
+# fails the check: an unmeasured canary is not a healthy one. Prometheus 3 stores
+# Istio's le="250" bucket as "250.0".
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata: {name: canary-sli, namespace: sre-demo}
+spec:
+  metrics:
+    - name: success-ratio
+      initialDelay: 45s
+      interval: 20s
+      count: 4
+      failureLimit: 1
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] >= 0.99
+      provider:
+        prometheus:
+          address: http://prometheus.sre-demo:9090
+          query: |
+            sum(rate(istio_requests_total{reporter="source",destination_service_name="items-api-canary",response_code!~"5.."}[1m]))
+            / sum(rate(istio_requests_total{reporter="source",destination_service_name="items-api-canary"}[1m]))
+    - name: fast-ratio
+      initialDelay: 45s
+      interval: 20s
+      count: 4
+      failureLimit: 1
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] >= 0.95
+      provider:
+        prometheus:
+          address: http://prometheus.sre-demo:9090
+          query: |
+            sum(rate(istio_request_duration_milliseconds_bucket{reporter="source",destination_service_name="items-api-canary",le="250.0"}[1m]))
+            / sum(rate(istio_request_duration_milliseconds_count{reporter="source",destination_service_name="items-api-canary"}[1m]))

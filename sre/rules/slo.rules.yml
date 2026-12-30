@@ -1,0 +1,172 @@
+# SLOs: 99.9% availability and 99% of requests under 250ms, both over 30 days.
+# Burn rate = error ratio / error budget. Tests: sre/tests/slo.test.yml
+groups:
+  - name: items-api-sli
+    rules:
+      - record: items_api:errors:ratio_rate5m
+        expr: |
+          (
+            sum by (namespace) (rate(http_requests_total{job="items-api",code=~"5.."}[5m]))
+            or sum by (namespace) (rate(http_requests_total{job="items-api"}[5m])) * 0
+          )
+          / sum by (namespace) (rate(http_requests_total{job="items-api"}[5m]))
+      - record: items_api:slow:ratio_rate5m
+        expr: |
+          1 - (
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="items-api",le="0.25"}[5m]))
+            / sum by (namespace) (rate(http_request_duration_seconds_count{job="items-api"}[5m]))
+          )
+      - record: items_api:errors:ratio_rate30m
+        expr: |
+          (
+            sum by (namespace) (rate(http_requests_total{job="items-api",code=~"5.."}[30m]))
+            or sum by (namespace) (rate(http_requests_total{job="items-api"}[30m])) * 0
+          )
+          / sum by (namespace) (rate(http_requests_total{job="items-api"}[30m]))
+      - record: items_api:slow:ratio_rate30m
+        expr: |
+          1 - (
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="items-api",le="0.25"}[30m]))
+            / sum by (namespace) (rate(http_request_duration_seconds_count{job="items-api"}[30m]))
+          )
+      - record: items_api:errors:ratio_rate1h
+        expr: |
+          (
+            sum by (namespace) (rate(http_requests_total{job="items-api",code=~"5.."}[1h]))
+            or sum by (namespace) (rate(http_requests_total{job="items-api"}[1h])) * 0
+          )
+          / sum by (namespace) (rate(http_requests_total{job="items-api"}[1h]))
+      - record: items_api:slow:ratio_rate1h
+        expr: |
+          1 - (
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="items-api",le="0.25"}[1h]))
+            / sum by (namespace) (rate(http_request_duration_seconds_count{job="items-api"}[1h]))
+          )
+      - record: items_api:errors:ratio_rate2h
+        expr: |
+          (
+            sum by (namespace) (rate(http_requests_total{job="items-api",code=~"5.."}[2h]))
+            or sum by (namespace) (rate(http_requests_total{job="items-api"}[2h])) * 0
+          )
+          / sum by (namespace) (rate(http_requests_total{job="items-api"}[2h]))
+      - record: items_api:slow:ratio_rate2h
+        expr: |
+          1 - (
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="items-api",le="0.25"}[2h]))
+            / sum by (namespace) (rate(http_request_duration_seconds_count{job="items-api"}[2h]))
+          )
+      - record: items_api:errors:ratio_rate6h
+        expr: |
+          (
+            sum by (namespace) (rate(http_requests_total{job="items-api",code=~"5.."}[6h]))
+            or sum by (namespace) (rate(http_requests_total{job="items-api"}[6h])) * 0
+          )
+          / sum by (namespace) (rate(http_requests_total{job="items-api"}[6h]))
+      - record: items_api:slow:ratio_rate6h
+        expr: |
+          1 - (
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="items-api",le="0.25"}[6h]))
+            / sum by (namespace) (rate(http_request_duration_seconds_count{job="items-api"}[6h]))
+          )
+      - record: items_api:errors:ratio_rate1d
+        expr: |
+          (
+            sum by (namespace) (rate(http_requests_total{job="items-api",code=~"5.."}[1d]))
+            or sum by (namespace) (rate(http_requests_total{job="items-api"}[1d])) * 0
+          )
+          / sum by (namespace) (rate(http_requests_total{job="items-api"}[1d]))
+      - record: items_api:slow:ratio_rate1d
+        expr: |
+          1 - (
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="items-api",le="0.25"}[1d]))
+            / sum by (namespace) (rate(http_request_duration_seconds_count{job="items-api"}[1d]))
+          )
+      - record: items_api:errors:ratio_rate3d
+        expr: |
+          (
+            sum by (namespace) (rate(http_requests_total{job="items-api",code=~"5.."}[3d]))
+            or sum by (namespace) (rate(http_requests_total{job="items-api"}[3d])) * 0
+          )
+          / sum by (namespace) (rate(http_requests_total{job="items-api"}[3d]))
+      - record: items_api:slow:ratio_rate3d
+        expr: |
+          1 - (
+            sum by (namespace) (rate(http_request_duration_seconds_bucket{job="items-api",le="0.25"}[3d]))
+            / sum by (namespace) (rate(http_request_duration_seconds_count{job="items-api"}[3d]))
+          )
+
+  - name: items-api-budget
+    interval: 5m
+    rules:
+      # 1 is a full budget, 0 is spent, negative is over. Needs 30 days of retention.
+      - record: items_api:availability_budget_remaining:30d
+        expr: |
+          1 - (
+            (
+              sum by (namespace) (increase(http_requests_total{job="items-api",code=~"5.."}[30d]))
+              or sum by (namespace) (increase(http_requests_total{job="items-api"}[30d])) * 0
+            )
+            / sum by (namespace) (increase(http_requests_total{job="items-api"}[30d]))
+          ) / 0.001
+      - record: items_api:latency_budget_remaining:30d
+        expr: |
+          1 - (
+            1 - sum by (namespace) (increase(http_request_duration_seconds_bucket{job="items-api",le="0.25"}[30d]))
+            / sum by (namespace) (increase(http_request_duration_seconds_count{job="items-api"}[30d]))
+          ) / 0.01
+
+  - name: items-api-alerts
+    rules:
+      - alert: ItemsApiAvailabilityFastBurn
+        expr: |
+          (items_api:errors:ratio_rate1h > (14.4 * 0.001) and items_api:errors:ratio_rate5m > (14.4 * 0.001))
+          or
+          (items_api:errors:ratio_rate6h > (6 * 0.001) and items_api:errors:ratio_rate30m > (6 * 0.001))
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "items-api is burning its availability budget fast in {{ $labels.namespace }}"
+          runbook_url: https://github.com/gerardrecinto/gitops-aks-demo/blob/main/sre/runbooks/ItemsApiAvailabilityFastBurn.md
+      - alert: ItemsApiAvailabilitySlowBurn
+        expr: |
+          (items_api:errors:ratio_rate1d > (3 * 0.001) and items_api:errors:ratio_rate2h > (3 * 0.001))
+          or
+          (items_api:errors:ratio_rate3d > (1 * 0.001) and items_api:errors:ratio_rate6h > (1 * 0.001))
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "items-api is leaking availability budget in {{ $labels.namespace }}"
+          runbook_url: https://github.com/gerardrecinto/gitops-aks-demo/blob/main/sre/runbooks/ItemsApiAvailabilitySlowBurn.md
+      - alert: ItemsApiLatencyFastBurn
+        expr: |
+          (items_api:slow:ratio_rate1h > (14.4 * 0.01) and items_api:slow:ratio_rate5m > (14.4 * 0.01))
+          or
+          (items_api:slow:ratio_rate6h > (6 * 0.01) and items_api:slow:ratio_rate30m > (6 * 0.01))
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: "items-api is burning its latency budget fast in {{ $labels.namespace }}"
+          runbook_url: https://github.com/gerardrecinto/gitops-aks-demo/blob/main/sre/runbooks/ItemsApiLatencyFastBurn.md
+      - alert: ItemsApiLatencySlowBurn
+        expr: |
+          (items_api:slow:ratio_rate1d > (3 * 0.01) and items_api:slow:ratio_rate2h > (3 * 0.01))
+          or
+          (items_api:slow:ratio_rate3d > (1 * 0.01) and items_api:slow:ratio_rate6h > (1 * 0.01))
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "items-api is leaking latency budget in {{ $labels.namespace }}"
+          runbook_url: https://github.com/gerardrecinto/gitops-aks-demo/blob/main/sre/runbooks/ItemsApiLatencySlowBurn.md
+      # No data is not the same as no errors: the ratios above go silent without it.
+      - alert: ItemsApiMetricsAbsent
+        expr: absent(http_requests_total{job="items-api"})
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "Prometheus has no items-api request metrics"
+          runbook_url: https://github.com/gerardrecinto/gitops-aks-demo/blob/main/sre/runbooks/ItemsApiMetricsAbsent.md

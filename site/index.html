@@ -15,7 +15,6 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#070d1a;--panel:#0d1526;--panel2:#111c33;--line:#1e2b47;--fg:#e8eefc;--mute:#9fb0cc;--brand:#2dd4bf;--brand-bg:#062f2b;--ok:#34d399;--ok-bg:#06382b;--err:#fca5a5;--err-bg:#3b1212}}
 :root[data-theme=dark]{--bg:#070d1a;--panel:#0d1526;--panel2:#111c33;--line:#1e2b47;--fg:#e8eefc;--mute:#9fb0cc;--brand:#2dd4bf;--brand-bg:#062f2b;--ok:#34d399;--ok-bg:#06382b;--err:#fca5a5;--err-bg:#3b1212}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--brand)}
 code,pre,textarea,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
@@ -105,6 +104,23 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 pre.f{margin:0;padding:12px 14px;background:var(--code);color:var(--code-fg);font-size:12.5px;line-height:1.55;overflow-x:auto}
 pre.f mark{background:#facc1566;color:inherit;border-radius:3px;padding:0 2px}
 .rec img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;z-index:100;background:var(--panel);padding:8px 14px;border-radius:8px}
+.pad{padding:14px 16px}
+.pad label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.pad input[type=range]{width:100%;accent-color:#14b8a6}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.kv span:last-child{text-align:right;font-family:ui-monospace,monospace;font-weight:700}
+.meter{height:14px;border-radius:99px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}
+.meter i{display:block;height:100%;width:100%;background:#14b8a6;transition:width .5s ease,background-color .5s}
+.al{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:7px 10px;border-radius:8px;background:var(--panel2);margin-top:6px}
+.al.on{background:var(--err-bg);color:var(--err);font-weight:700}
+.split{display:flex;height:34px;border-radius:10px;overflow:hidden;font:700 12px ui-monospace,monospace;background:var(--panel2)}
+.split div{display:grid;place-items:center;overflow:hidden;white-space:nowrap;transition:flex-basis .6s ease}
+.split .s{background:#14b8a6;color:#04211e;flex-basis:100%}
+.split .c{background:#8b5cf6;color:#fff;flex-basis:0}
+.radios{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}html.pl .pl-lift:hover{transform:none}}
 </style>
 <style id="polish">/* polish:start */
 .pl-bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
@@ -133,11 +149,13 @@ html.pl header,html.pl nav{backdrop-filter:blur(12px);-webkit-backdrop-filter:bl
 </style>
 </head>
 <body>
-<nav><div class="wrap">
+<a class="skip" href="#main">Skip to content</a>
+<nav aria-label="Main"><div class="wrap">
   <a class="logo" href="#top"><i></i>gitops-aks-demo</a>
-  <div class="links"><a href="#try" class="hide-s">Walkthrough</a><a href="#install" class="hide-s">Install</a><a class="btn" href="https://github.com/gerardrecinto/gitops-aks-demo">GitHub</a></div>
+  <div class="links"><a href="#try" class="hide-s">Walkthrough</a><a href="#sre">SRE</a><a href="#install" class="hide-s">Install</a><a class="btn" href="https://github.com/gerardrecinto/gitops-aks-demo">GitHub</a></div>
 </div></nav>
 
+<main id="main">
 <header class="hero" id="top"><div class="wrap">
   <h1>CI has no credentials for the <em>cluster</em>. That is the point.</h1>
   <p class="lede">A small GitOps setup on Azure Kubernetes Service. GitHub Actions builds, scans and writes the desired state to Git. Argo CD, inside the cluster, makes the cluster match. A stolen CI token cannot touch the cluster.</p>
@@ -168,6 +186,47 @@ html.pl header,html.pl nav{backdrop-filter:blur(12px);-webkit-backdrop-filter:bl
       <div class="narr" style="min-height:0"><span class="note" style="margin:0">Only <code>newTag</code> changes between releases. CI rewrites the dev one. The promote workflow rewrites the prod one after a human approves the <code>production</code> environment.</span></div>
     </div>
   </div>
+</div></section>
+
+<section id="sre"><div class="wrap">
+  <h2>When a release goes bad</h2>
+  <p class="sub">Two SLOs over 30 days: 99.9% of requests succeed, 99% finish under 250ms. Alerts fire on how fast the error budget burns, and a canary that misses either target is pulled with no human action. Both panels below are a <strong>simulation</strong> in your browser, not live telemetry.</p>
+  <div class="lab">
+    <div class="card"><h3><span>Burn rate <span class="sim">SIMULATION</span></span></h3>
+      <div class="pad">
+        <label for="err">Steady 5xx ratio: <output id="errv" for="err"></output></label>
+        <input id="err" type="range" min="0" max="100" value="38">
+        <div class="kv"><span>Burn rate against a 0.1% budget</span><span id="burn"></span></div>
+        <div class="kv"><span>30 day budget gone in</span><span id="gone"></span></div>
+        <p style="margin:12px 0 6px;font-size:13px;color:var(--mute)" id="left"></p>
+        <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+        <div id="alerts" aria-live="polite"></div>
+        <p class="note">Assumes the ratio has held long enough to fill both windows of each pair.</p>
+      </div>
+    </div>
+    <div class="card"><h3><span>Istio canary <span class="sim">SIMULATION</span></span></h3>
+      <div class="pad">
+        <div class="radios" role="group" aria-label="Release to ship">
+          <button type="button" class="chip" data-r="good" aria-pressed="false">healthy</button>
+          <button type="button" class="chip" data-r="errors" aria-pressed="true">30% errors</button>
+          <button type="button" class="chip" data-r="latency" aria-pressed="false">+400ms</button>
+        </div>
+        <div class="split" role="img" id="split" aria-label="stable 100%, canary 0%"><div class="s" id="ss">stable 100%</div><div class="c" id="sc"></div></div>
+        <div class="kv" style="margin-top:12px"><span>Success ratio, needs 99%</span><span id="ok">-</span></div>
+        <div class="kv"><span>Under 250ms, needs 95%</span><span id="fast">-</span></div>
+        <p id="cn" aria-live="polite" style="min-height:74px;font-size:14.5px">Pick a release, then ship it.</p>
+        <button type="button" class="btn primary" id="ship">Ship canary</button>
+      </div>
+    </div>
+  </div>
+  <h3 style="margin-top:28px">Measured in a kind cluster</h3>
+  <p class="sub">Istio, Argo Rollouts and Prometheus on a GitHub Actions runner. One run each. Not run on Azure.</p>
+  <div class="tw" tabindex="0" role="region" aria-label="Measured results"><table><thead><tr><th>Release</th><th>Outcome</th><th>Time</th></tr></thead><tbody>
+    <tr><td>healthy</td><td>promoted to 100%</td><td>223s</td></tr>
+    <tr><td>30% errors</td><td>aborted on success ratio, back to 100/0</td><td>68s</td></tr>
+    <tr><td>+400ms</td><td>aborted on latency, back to 100/0</td><td>77s</td></tr>
+  </tbody></table></div>
+  <p class="note">Runbooks, trade-offs and the commands are in <a href="https://github.com/gerardrecinto/gitops-aks-demo/tree/main/sre">sre/</a>.</p>
 </div></section>
 
 <section><div class="wrap">
@@ -219,6 +278,7 @@ make down   # removes everything</pre>
 </div></section>
 
 
+</main>
 <footer><div class="wrap">
   <span>gitops-aks-demo. Built by <a href="https://github.com/gerardrecinto">Gerard Recinto</a>.</span>
   <span><a href="https://github.com/gerardrecinto/gitops-aks-demo">Source</a> &middot; <a href="https://github.com/gerardrecinto/gitops-aks-demo/releases">Releases</a></span>
@@ -280,6 +340,55 @@ make down   # removes everything</pre>
     .catch(() => { $("narr").textContent = "The overlay files did not load. The README has the same flow."; });
 })();
 
+</script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const PAIRS = [["Page: fast burn, 1h and 5m", 14.4], ["Page: fast burn, 6h and 30m", 6], ["Ticket: slow burn, 1d and 2h", 3], ["Ticket: slow burn, 3d and 6h", 1]];
+  function burn() {
+    const v = +$("err").value, ratio = v === 0 ? 0 : Math.pow(10, -4 + (v / 100) * 3.3), b = ratio / 0.001;
+    $("errv").textContent = (ratio * 100).toFixed(ratio < 0.001 ? 3 : 2) + "%";
+    $("err").setAttribute("aria-valuetext", $("errv").textContent);
+    $("burn").textContent = b.toFixed(1) + "x";
+    const days = 30 / b;
+    $("gone").textContent = b <= 1 ? "not within 30 days" : days >= 2 ? days.toFixed(1) + " days" : (days * 24).toFixed(1) + " hours";
+    const left = Math.max(0, 1 - b);
+    $("left").textContent = "Budget left after 30 days at this rate: " + Math.round(left * 100) + "%";
+    $("meter").style.width = left * 100 + "%";
+    $("alerts").innerHTML = PAIRS.map((p) => { const on = b > p[1]; return '<div class="al' + (on ? " on" : "") + '"><span>' + p[0] + " (over " + p[1] + "x)</span><span>" + (on ? "firing" : "quiet") + "</span></div>"; }).join("");
+  }
+  $("err").addEventListener("input", burn); burn();
+
+  const R = { good: ["99.98%", "99.6%"], errors: ["70.1%", "99.5%"], latency: ["99.97%", "0.0%"] };
+  let rel = "errors", timers = [];
+  function split(c) {
+    $("ss").style.flexBasis = 100 - c + "%"; $("sc").style.flexBasis = c + "%";
+    $("ss").textContent = c < 100 ? "stable " + (100 - c) + "%" : "";
+    $("sc").textContent = c >= 30 ? "canary " + c + "%" : c ? c + "%" : "";
+    $("split").setAttribute("aria-label", "stable " + (100 - c) + "%, canary " + c + "%");
+  }
+  function reset() { timers.forEach(clearTimeout); timers = []; split(0); $("ok").textContent = "-"; $("fast").textContent = "-"; $("cn").textContent = "Pick a release, then ship it."; }
+  function ship() {
+    reset();
+    const good = rel === "good", steps = [
+      () => { split(10); $("cn").textContent = "10% of traffic goes to the canary. Analysis waits, then samples the SLIs."; },
+      () => { $("ok").textContent = R[rel][0]; $("fast").textContent = R[rel][1]; $("cn").textContent = good ? "Both SLIs pass." : "An SLI is below target. One more bad sample ends it."; },
+      ...(good ? [
+        () => { split(50); $("cn").textContent = "50% of traffic. The same analysis runs again."; },
+        () => { split(100); $("cn").textContent = "Promoted. The canary is the new stable."; },
+      ] : [
+        () => { split(0); $("cn").textContent = "Aborted. Argo Rollouts set the VirtualService back to 100/0. No human involved."; },
+      ]),
+    ];
+    if (still) { steps.forEach((f) => f()); return; }
+    steps.forEach((f, i) => timers.push(setTimeout(f, i * 1500)));
+  }
+  $("ship").addEventListener("click", ship);
+  document.querySelectorAll("[data-r]").forEach((b) => b.addEventListener("click", () => {
+    rel = b.dataset.r; document.querySelectorAll("[data-r]").forEach((x) => x.setAttribute("aria-pressed", x === b)); reset();
+  }));
+})();
 </script>
 <script id="polish">/* polish:start */
 (function(){try{

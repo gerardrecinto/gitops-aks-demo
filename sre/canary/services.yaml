@@ -1,0 +1,22 @@
+# items-api is what clients call. The other two are Istio's split targets:
+# Argo Rollouts adds the pod template hash to their selectors.
+apiVersion: v1
+kind: Service
+metadata: {name: items-api, namespace: sre-demo}
+spec:
+  selector: {app.kubernetes.io/name: items-api}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: items-api-stable, namespace: sre-demo}
+spec:
+  selector: {app.kubernetes.io/name: items-api}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: items-api-canary, namespace: sre-demo}
+spec:
+  selector: {app.kubernetes.io/name: items-api}
+  ports: [{name: http, port: 80, targetPort: http}]
