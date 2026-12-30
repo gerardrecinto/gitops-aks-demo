@@ -60,7 +60,7 @@ sre-up: ## kind cluster with Istio, Argo Rollouts, Prometheus and the app
 	  --set values.global.proxy.resources.requests.cpu=20m \
 	  --set values.pilot.resources.requests.cpu=100m --set values.pilot.resources.requests.memory=256Mi
 	kubectl --context kind-sre-lab create namespace argo-rollouts --dry-run=client -o yaml | kubectl --context kind-sre-lab apply -f -
-	kubectl --context kind-sre-lab -n argo-rollouts apply -f https://github.com/argoproj/argo-rollouts/releases/download/$(ROLLOUTS_VERSION)/install.yaml
+	kubectl --context kind-sre-lab -n argo-rollouts apply --server-side --force-conflicts -f https://github.com/argoproj/argo-rollouts/releases/download/$(ROLLOUTS_VERSION)/install.yaml
 	kubectl --context kind-sre-lab -n argo-rollouts rollout status deploy/argo-rollouts --timeout=300s
 	docker build -t items-api:lab app
 	kind load docker-image items-api:lab --name sre-lab
