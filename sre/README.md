@@ -34,7 +34,13 @@ make sre-experiment MODE=errors      # or latency, or good
 make sre-down
 ```
 
-CI runs all of it on every change to `sre/` ([workflow](../.github/workflows/sre.yml)).
+CI runs all of it on every change to `sre/` ([workflow](../.github/workflows/sre.yml)). One [run](https://github.com/gerardrecinto/gitops-aks-demo/actions/runs/52840376452) on a GitHub runner:
+
+| Release | Outcome | Time |
+|---|---|---|
+| good | promoted | 223s |
+| errors | aborted on success-ratio, samples 0.84 and 0.63 | 68s |
+| latency | aborted on fast-ratio, samples 0.41 and 0 | 77s |
 
 ## Trade-offs
 
